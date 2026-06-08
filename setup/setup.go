@@ -30,12 +30,14 @@ type GitFiller func(dir string) error
 
 // Env is a seeded, served environment ready to load. Server is the running
 // in-process Githome; Targets are the real ids the workload addresses; RepoPK is
-// the seeded repository's primary key, for a caller that needs to reach past the
-// targets. Close releases the listener, the store, and the temporary directories.
+// the seeded repository's primary key; OwnerPK is the seeded owner's user pk
+// (the caller needs it to mint tokens for write operations). Close releases the
+// listener, the store, and the temporary directories.
 type Env struct {
 	Server  *server.Server
 	Targets workload.Targets
 	RepoPK  int64
+	OwnerPK int64
 
 	closers []func()
 }
@@ -81,6 +83,11 @@ func New(ctx context.Context, corpus *realworld.Corpus, fill GitFiller) (*Env, e
 		return fail(fmt.Errorf("seed corpus: %w", err))
 	}
 	env.RepoPK = res.RepoPK
+	owner, err := st.UserByLogin(ctx, corpus.Repo.Owner)
+	if err != nil {
+		return fail(fmt.Errorf("resolve owner %q: %w", corpus.Repo.Owner, err))
+	}
+	env.OwnerPK = owner.PK
 
 	gitStore := git.NewStore(filepath.Join(dir, "repos"))
 	repoDir := gitStore.Dir(res.RepoPK)

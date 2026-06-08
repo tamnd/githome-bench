@@ -7,7 +7,7 @@ on:
 
 jobs:
   scale-gate:
-    name: scale gate (linux)
+    name: scale gate (linux transport)
     runs-on: ubuntu-latest
 
     steps:
@@ -43,8 +43,56 @@ jobs:
           # the smoke corpus's five-file repo.
           git clone --bare --depth=1 https://github.com/torvalds/linux.git ~/mirrors/linux.git
 
-      - name: run scale gate
+      - name: run linux scale gate
         run: |
           go test ./gate -run TestScaleGate -v -timeout 30m
         env:
           GITHOME_BENCH_GITREPO: ~/mirrors/linux.git
+
+      - name: run linux transport gate
+        run: |
+          go test ./gate -run TestLinuxTransportGate -v -timeout 30m
+        env:
+          GITHOME_BENCH_GITREPO: ~/mirrors/linux.git
+
+  rw-meta:
+    name: realworld metadata gates
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: check out githome
+        uses: actions/checkout@v4
+        with:
+          repository: tamnd/githome
+          path: ../githome
+
+      - name: run vscode scale gate
+        run: |
+          go test ./gate -run TestVscodeScaleGate -v -timeout 20m
+        env:
+          GITHOME_BENCH_VSCODE_SCALE: "1"
+
+      - name: run nixpkgs scale gate
+        run: |
+          go test ./gate -run TestNixpkgsScaleGate -v -timeout 20m
+        env:
+          GITHOME_BENCH_NIXPKGS_SCALE: "1"
+
+      - name: run kubernetes scale gate
+        run: |
+          go test ./gate -run TestKubernetesScaleGate -v -timeout 20m
+        env:
+          GITHOME_BENCH_K8S_SCALE: "1"
+
+      - name: run rust scale gate
+        run: |
+          go test ./gate -run TestRustScaleGate -v -timeout 20m
+        env:
+          GITHOME_BENCH_RUST_SCALE: "1"

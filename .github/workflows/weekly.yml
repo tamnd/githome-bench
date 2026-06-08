@@ -1,0 +1,241 @@
+name: weekly
+
+on:
+  schedule:
+    - cron: "0 4 * * 0"
+  workflow_dispatch:
+
+# RW-full: the exhaustive weekly tier. Runs every gate with real mirrors where
+# they exist, plus the differ oracle against any captured snapshots, and the
+# transport soak.
+#
+# This tier is "cost-justified only once a week" (realworld doc 10 section 3).
+# All scale gates run with their optional GITREPO env vars so real-mirror
+# comparisons are attempted when mirrors are cached.
+
+jobs:
+  full-linux:
+    name: RW-full linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: check out githome
+        uses: actions/checkout@v4
+        with:
+          repository: tamnd/githome
+          path: ../githome
+
+      - name: restore linux mirror
+        id: linux-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/mirrors/linux.git
+          key: linux-mirror-${{ hashFiles('.github/linux-pin') }}
+          restore-keys: linux-mirror-
+
+      - name: clone linux if not cached
+        if: steps.linux-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/mirrors
+          git clone --bare --depth=1 https://github.com/torvalds/linux.git ~/mirrors/linux.git
+
+      - name: linux scale gate (real mirror)
+        run: go test ./gate -run TestScaleGate -v -timeout 60m
+        env:
+          GITHOME_BENCH_GITREPO: ~/mirrors/linux.git
+
+      - name: linux transport gate (real mirror)
+        run: go test ./gate -run TestLinuxTransportGate -v -timeout 60m
+        env:
+          GITHOME_BENCH_GITREPO: ~/mirrors/linux.git
+
+  full-nixpkgs:
+    name: RW-full nixpkgs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: check out githome
+        uses: actions/checkout@v4
+        with:
+          repository: tamnd/githome
+          path: ../githome
+
+      - name: restore nixpkgs mirror
+        id: nixpkgs-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/mirrors/nixpkgs.git
+          key: nixpkgs-mirror-weekly-${{ github.run_id }}
+          restore-keys: nixpkgs-mirror-
+
+      - name: clone nixpkgs if not cached
+        if: steps.nixpkgs-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/mirrors
+          git clone --bare --depth=1 https://github.com/NixOS/nixpkgs.git ~/mirrors/nixpkgs.git
+
+      - name: nixpkgs scale gate (real mirror)
+        run: go test ./gate -run TestNixpkgsScaleGate -v -timeout 30m
+        env:
+          GITHOME_BENCH_NIXPKGS_SCALE: "1"
+          GITHOME_BENCH_NIXPKGS_GITREPO: ~/mirrors/nixpkgs.git
+
+  full-vscode:
+    name: RW-full vscode
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: check out githome
+        uses: actions/checkout@v4
+        with:
+          repository: tamnd/githome
+          path: ../githome
+
+      - name: restore vscode mirror
+        id: vscode-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/mirrors/vscode.git
+          key: vscode-mirror-weekly-${{ github.run_id }}
+          restore-keys: vscode-mirror-
+
+      - name: clone vscode if not cached
+        if: steps.vscode-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/mirrors
+          git clone --bare --depth=1 https://github.com/microsoft/vscode.git ~/mirrors/vscode.git
+
+      - name: vscode scale gate (real mirror)
+        run: go test ./gate -run TestVscodeScaleGate -v -timeout 30m
+        env:
+          GITHOME_BENCH_VSCODE_SCALE: "1"
+          GITHOME_BENCH_VSCODE_GITREPO: ~/mirrors/vscode.git
+
+  full-kubernetes:
+    name: RW-full kubernetes
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: check out githome
+        uses: actions/checkout@v4
+        with:
+          repository: tamnd/githome
+          path: ../githome
+
+      - name: restore kubernetes mirror
+        id: k8s-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/mirrors/kubernetes.git
+          key: k8s-mirror-weekly-${{ github.run_id }}
+          restore-keys: k8s-mirror-
+
+      - name: clone kubernetes if not cached
+        if: steps.k8s-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/mirrors
+          git clone --bare --depth=1 https://github.com/kubernetes/kubernetes.git ~/mirrors/kubernetes.git
+
+      - name: kubernetes scale gate (real mirror)
+        run: go test ./gate -run TestKubernetesScaleGate -v -timeout 30m
+        env:
+          GITHOME_BENCH_K8S_SCALE: "1"
+          GITHOME_BENCH_K8S_GITREPO: ~/mirrors/kubernetes.git
+
+  full-rust:
+    name: RW-full rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: check out githome
+        uses: actions/checkout@v4
+        with:
+          repository: tamnd/githome
+          path: ../githome
+
+      - name: restore rust mirror
+        id: rust-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/mirrors/rust.git
+          key: rust-mirror-weekly-${{ github.run_id }}
+          restore-keys: rust-mirror-
+
+      - name: clone rust if not cached
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/mirrors
+          git clone --bare --depth=1 https://github.com/rust-lang/rust.git ~/mirrors/rust.git
+
+      - name: rust scale gate (real mirror)
+        run: go test ./gate -run TestRustScaleGate -v -timeout 30m
+        env:
+          GITHOME_BENCH_RUST_SCALE: "1"
+          GITHOME_BENCH_RUST_GITREPO: ~/mirrors/rust.git
+
+  differ-oracle:
+    name: differ oracle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: check out githome
+        uses: actions/checkout@v4
+        with:
+          repository: tamnd/githome
+          path: ../githome
+
+      - name: run differ oracle (if snapshots present)
+        run: |
+          go test ./oracle -run TestDifferOracle -v -timeout 20m
+        env:
+          GITHOME_BENCH_SNAPSHOT_DIR: ${{ github.workspace }}/snapshots
+          GITHOME_BENCH_REPO: ${{ vars.DIFFER_ORACLE_REPO }}
+        continue-on-error: true
