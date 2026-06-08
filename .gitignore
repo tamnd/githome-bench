@@ -1,0 +1,11 @@
+# test binaries
+*.test
+
+# editor
+.idea/
+.vscode/
+*.swp
+*~
+
+# macOS
+.DS_Store

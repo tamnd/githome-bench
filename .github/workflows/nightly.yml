@@ -1,0 +1,50 @@
+name: nightly
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  scale-gate:
+    name: scale gate (linux)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: check out githome
+        uses: actions/checkout@v4
+        with:
+          repository: tamnd/githome
+          path: ../githome
+
+      - name: restore linux mirror cache
+        id: linux-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/mirrors/linux.git
+          key: linux-mirror-${{ hashFiles('.github/linux-pin') }}
+          restore-keys: linux-mirror-
+
+      - name: clone linux if not cached
+        if: steps.linux-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/mirrors
+          # depth=1 keeps the download tractable (commits+trees+blobs at HEAD,
+          # no full 1.45M-commit history) while still giving the gate a real
+          # kernel-scale object store to measure against. The flatness test
+          # holds because the object count is orders of magnitude larger than
+          # the smoke corpus's five-file repo.
+          git clone --bare --depth=1 https://github.com/torvalds/linux.git ~/mirrors/linux.git
+
+      - name: run scale gate
+        run: |
+          go test ./gate -run TestScaleGate -v -timeout 30m
+        env:
+          GITHOME_BENCH_GITREPO: ~/mirrors/linux.git

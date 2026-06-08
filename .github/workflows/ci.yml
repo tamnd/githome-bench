@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  smoke:
+    name: smoke gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: check out githome at the same ref
+        uses: actions/checkout@v4
+        with:
+          repository: tamnd/githome
+          path: ../githome
+
+      - name: build
+        run: go build ./...
+
+      - name: unit tests and smoke gate
+        run: go test ./... -timeout 10m -v
